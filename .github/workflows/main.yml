@@ -8,7 +8,7 @@ name: Build
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, dev-very-opt]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -85,7 +85,15 @@ jobs:
 #           INPUT_BUILD_MACOS_ARM64: ${{ inputs.build_macos_arm64 }}
 #           INPUT_BUILD_IOS: ${{ inputs.build_ios }}
         run: |
-          if [[ "${{ github.event_name }}" == "push" ]] || [[ "${{ github.event_name }}" == "pull_request" ]]; then
+          if [[ "${{ github.event_name }}" == "push" && "$GITHUB_REF_NAME" == "dev-very-opt" ]]; then
+            echo "build_linux=false" >> "$GITHUB_OUTPUT"
+            echo "build_wayland=false" >> "$GITHUB_OUTPUT"
+            echo "build_android=true" >> "$GITHUB_OUTPUT"
+            echo "build_windows=false" >> "$GITHUB_OUTPUT"
+            echo "build_macos_intel=false" >> "$GITHUB_OUTPUT"
+            echo "publish_all=false" >> "$GITHUB_OUTPUT"
+            echo "dev_build=false" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.event_name }}" == "push" ]] || [[ "${{ github.event_name }}" == "pull_request" ]]; then
             echo "build_linux=true" >> "$GITHUB_OUTPUT"
             echo "build_wayland=true" >> "$GITHUB_OUTPUT"
             echo "build_android=true" >> "$GITHUB_OUTPUT"
