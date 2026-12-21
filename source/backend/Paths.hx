@@ -807,35 +807,49 @@ class Paths
 	inline static public function getPackerAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
 		var imageLoaded:FlxGraphic = image(key, parentFolder, allowGPU);
+		var dataPath:String = getPath(Language.getFileTranslation('images/$key') + '.txt', TEXT, parentFolder);
+		var data:String = null;
 		#if MODS_ALLOWED
-		var txtExists:Bool = false;
-
-		var txt:String = modsTxt(key);
-		if (safeModPathExists(txt))
-			txtExists = true;
-
-		return FlxAtlasFrames.fromSpriteSheetPacker(imageLoaded,
-			(txtExists ? stripBOM(safeFileContent(txt)) : getPath(Language.getFileTranslation('images/$key') + '.txt', TEXT, parentFolder)));
-		#else
-		return FlxAtlasFrames.fromSpriteSheetPacker(imageLoaded, getPath(Language.getFileTranslation('images/$key') + '.txt', TEXT, parentFolder));
+		var modPath:String = modsTxt(key);
+		if (safeModPathExists(modPath))
+		{
+			dataPath = modPath;
+			data = stripBOM(safeFileContent(modPath));
+		}
 		#end
+		var cacheKey:String = '$dataPath|${imageLoaded != null ? imageLoaded.key : key}|$allowGPU|packer';
+		var cached:FlxAtlasFrames = tempFramesCache.get(cacheKey);
+		if (cached != null)
+			return cached;
+		if (data == null)
+			data = dataPath;
+		var frames:FlxAtlasFrames = FlxAtlasFrames.fromSpriteSheetPacker(imageLoaded, data);
+		tempFramesCache.set(cacheKey, frames);
+		return frames;
 	}
 
-	inline static public function getAsepriteAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
+	static public function getAsepriteAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
 		var imageLoaded:FlxGraphic = image(key, parentFolder, allowGPU);
+		var dataPath:String = getPath(Language.getFileTranslation('images/$key') + '.json', TEXT, parentFolder);
+		var data:String = null;
 		#if MODS_ALLOWED
-		var jsonExists:Bool = false;
-
-		var json:String = modsImagesJson(key);
-		if (safeModPathExists(json))
-			jsonExists = true;
-
-		return FlxAtlasFrames.fromTexturePackerJson(imageLoaded,
-			(jsonExists ? stripBOM(safeFileContent(json)) : getPath(Language.getFileTranslation('images/$key') + '.json', TEXT, parentFolder)));
-		#else
-		return FlxAtlasFrames.fromTexturePackerJson(imageLoaded, getPath(Language.getFileTranslation('images/$key') + '.json', TEXT, parentFolder));
+		var modPath:String = modsImagesJson(key);
+		if (safeModPathExists(modPath))
+		{
+			dataPath = modPath;
+			data = stripBOM(safeFileContent(modPath));
+		}
 		#end
+		var cacheKey:String = '$dataPath|${imageLoaded != null ? imageLoaded.key : key}|$allowGPU|aseprite';
+		var cached:FlxAtlasFrames = tempFramesCache.get(cacheKey);
+		if (cached != null)
+			return cached;
+		if (data == null)
+			data = dataPath;
+		var frames:FlxAtlasFrames = FlxAtlasFrames.fromTexturePackerJson(imageLoaded, data);
+		tempFramesCache.set(cacheKey, frames);
+		return frames;
 	}
 
 	inline static public function formatToSongPath(path:String)

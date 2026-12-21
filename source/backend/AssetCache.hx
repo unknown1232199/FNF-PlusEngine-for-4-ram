@@ -65,6 +65,15 @@ class AssetCache
 		if (bitmap == null)
 			return null;
 
+		var existing:FlxGraphic = currentTrackedAssets.get(cacheKey);
+		if (existing != null && existing.bitmap != null)
+		{
+			if (existing.bitmap != bitmap)
+				bitmap.dispose();
+			remember(cacheKey);
+			return existing;
+		}
+
 		if (allowGPU)
 			cacheBitmapOnGPU(bitmap);
 		#if android
@@ -105,7 +114,15 @@ class AssetCache
 	public static function cacheSound(cacheKey:String, sound:Sound):Sound
 	{
 		if (sound != null)
+		{
+			var existing:Sound = currentTrackedSounds.get(cacheKey);
+			if (existing != null)
+			{
+				remember(cacheKey);
+				return existing;
+			}
 			currentTrackedSounds.set(cacheKey, sound);
+		}
 		remember(cacheKey);
 		return currentTrackedSounds.get(cacheKey);
 	}

@@ -21,6 +21,10 @@ import sys.io.File;
  */
 class AssetLoader
 {
+	#if (lime_openal && !html5 && !flash)
+	static final warmedAudio:WeakMap<Sound, Bool> = new WeakMap<Sound, Bool>();
+	#end
+
 	#if (lime_vorbis && sys)
 	// Weak keys ensure clearing the normal sound cache can still release streamed buffers.
 	static final streamedAudioPaths:WeakMap<AudioBuffer, String> = new WeakMap<AudioBuffer, String>();
@@ -178,12 +182,13 @@ class AssetLoader
 	public static function warmAudio(sound:Sound):Void
 	{
 		#if (lime_openal && !html5 && !flash)
-		if (sound == null) return;
+		if (sound == null || warmedAudio.exists(sound)) return;
 		@:privateAccess var buffer = sound.__buffer;
 		if (buffer == null || buffer.data == null) return;
 		@:privateAccess if (buffer.__srcBuffer != null) return;
 		var warmup = new AudioSource(buffer);
 		warmup.dispose();
+		warmedAudio.set(sound, true);
 		#end
 	}
 
