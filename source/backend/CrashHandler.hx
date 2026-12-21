@@ -320,7 +320,7 @@ class CrashHandler
 	{
 		try
 		{
-			return lime.system.JNI.createStaticMethod('com/leninasto/plusengine/EngineAndroidBridge', 'showHaxeCrash',
+			return lime.system.JNI.createStaticMethod('com/leninasto/fnfplusoptgine/EngineAndroidBridge', 'showHaxeCrash',
 				'(Ljava/lang/String;Ljava/lang/String;)Z', false, true)(title, message);
 		}
 		catch (e:Dynamic)

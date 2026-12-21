@@ -44,32 +44,7 @@ class MemoryManager
 	}
 	private static inline final MAX_COLLECTION_BACKOFF:Float = 2.5;
 
-	private static inline function minAllocationGrowthBytes():Float
-	{
-		#if mobile
-		return MemoryProfile.getMinAllocationGrowthBytes();
-		#else
-		return 32 * 1024 * 1024;
-		#end
-	}
 
-	private static inline function minReleasedAssets():Int
-	{
-		#if mobile
-		return MemoryProfile.getMinReleasedAssets();
-		#else
-		return 12;
-		#end
-	}
-
-	private static inline function minUsefulReclaimBytes():Float
-	{
-		#if mobile
-		return MemoryProfile.getMinUsefulReclaimBytes();
-		#else
-		return 8 * 1024 * 1024;
-		#end
-	}
 	private static inline final COLLECTION_BACKOFF_STEP:Float = 0.5;
 	private static var lastAggressiveCleanupTime:Float = -9999;
 	private static var lastCollectionTime:Float = -9999;
