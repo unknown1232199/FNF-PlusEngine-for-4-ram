@@ -16,16 +16,60 @@ class MemoryManager
 {
 	private static inline final AGGRESSIVE_CLEANUP_COOLDOWN:Float = 2.0;
 	private static inline final COLLECTION_COOLDOWN:Float = 3.0;
-	#if mobile
-	private static inline final MIN_ALLOCATION_GROWTH_BYTES:Float = 8 * 1024 * 1024;
-	private static inline final MIN_RELEASED_ASSETS:Int = 4;
-	private static inline final MIN_USEFUL_RECLAIM_BYTES:Float = 2 * 1024 * 1024;
-	#else
-	private static inline final MIN_ALLOCATION_GROWTH_BYTES:Float = 32 * 1024 * 1024;
-	private static inline final MIN_RELEASED_ASSETS:Int = 12;
-	private static inline final MIN_USEFUL_RECLAIM_BYTES:Float = 8 * 1024 * 1024;
-	#end
+	private static inline function minAllocationGrowthBytes():Float
+	{
+		#if mobile
+		return MemoryProfile.getMinAllocationGrowthBytes();
+		#else
+		return 32 * 1024 * 1024;
+		#end
+	}
+
+	private static inline function minReleasedAssets():Int
+	{
+		#if mobile
+		return MemoryProfile.getMinReleasedAssets();
+		#else
+		return 12;
+		#end
+	}
+
+	private static inline function minUsefulReclaimBytes():Float
+	{
+		#if mobile
+		return MemoryProfile.getMinUsefulReclaimBytes();
+		#else
+		return 8 * 1024 * 1024;
+		#end
+	}
 	private static inline final MAX_COLLECTION_BACKOFF:Float = 2.5;
+
+	private static inline function minAllocationGrowthBytes():Float
+	{
+		#if mobile
+		return MemoryProfile.getMinAllocationGrowthBytes();
+		#else
+		return 32 * 1024 * 1024;
+		#end
+	}
+
+	private static inline function minReleasedAssets():Int
+	{
+		#if mobile
+		return MemoryProfile.getMinReleasedAssets();
+		#else
+		return 12;
+		#end
+	}
+
+	private static inline function minUsefulReclaimBytes():Float
+	{
+		#if mobile
+		return MemoryProfile.getMinUsefulReclaimBytes();
+		#else
+		return 8 * 1024 * 1024;
+		#end
+	}
 	private static inline final COLLECTION_BACKOFF_STEP:Float = 0.5;
 	private static var lastAggressiveCleanupTime:Float = -9999;
 	private static var lastCollectionTime:Float = -9999;
@@ -345,6 +389,9 @@ class MemoryManager
 
 		var now:Float = Timer.stamp();
 		var effectiveCooldown:Float = COLLECTION_COOLDOWN * collectionBackoff;
+		#if mobile
+		effectiveCooldown = MemoryProfile.getCollectionCooldown() * collectionBackoff;
+		#end
 		if (!force && now - lastCollectionTime < effectiveCooldown)
 		{
 			lastCollectionDecision = 'deferred by cooldown';
@@ -353,8 +400,8 @@ class MemoryManager
 
 		var allocationGrowth:Float = Math.max(0, MemoryUtil.getGCCurrentMemory() - MemoryUtil.getGCMemory());
 		var releasedAssets:Int = pendingReleasedAssets;
-		var effectiveGrowthThreshold:Float = MIN_ALLOCATION_GROWTH_BYTES * collectionBackoff;
-		if (!force && allocationGrowth < effectiveGrowthThreshold && releasedAssets < MIN_RELEASED_ASSETS)
+		var effectiveGrowthThreshold:Float = minAllocationGrowthBytes() * collectionBackoff;
+		if (!force && allocationGrowth < effectiveGrowthThreshold && releasedAssets < minReleasedAssets())
 		{
 			collectionPending = false;
 			lastCollectionDecision = 'skipped: ' + formatMegabytes(allocationGrowth) + ' MB growth, '
@@ -378,9 +425,9 @@ class MemoryManager
 		lastCollectionEfficiency = heapBefore > 0 ? freedBytes / heapBefore * 100.0 : 0.0;
 		if (!force)
 		{
-			if (freedBytes < MIN_USEFUL_RECLAIM_BYTES)
+			if (freedBytes < minUsefulReclaimBytes())
 				collectionBackoff = Math.min(MAX_COLLECTION_BACKOFF, collectionBackoff + COLLECTION_BACKOFF_STEP);
-			else if (freedBytes >= MIN_USEFUL_RECLAIM_BYTES * 2)
+			else if (freedBytes >= minUsefulReclaimBytes() * 2)
 				collectionBackoff = Math.max(1.0, collectionBackoff - COLLECTION_BACKOFF_STEP);
 		}
 		lastCollectionDecision = 'collected: ' + reason + ', ' + releasedAssets + ' assets ('
@@ -450,12 +497,15 @@ class MemoryManager
 	 * Runs an automatic cleanup if memory usage exceeds the specified threshold
 	 * @param thresholdMB Threshold in MB (default 500MB)
 	 */
-	public static function autoMonitor(thresholdMB:Float = 500):Void
+	public static function autoMonitor(thresholdMB:Float = -1):Void
 	{
 		#if android
-		var currentMemory:Float = getMemoryUsage();
+		var currentMemory:Float = MemoryUtil.supportsTaskMem()
+			? MemoryUtil.getTaskMemory() / 1024 / 1024
+			: getMemoryUsage();
+		var limit:Float = thresholdMB > 0 ? thresholdMB : MemoryProfile.getCleanupThresholdMB();
 
-		if (currentMemory > thresholdMB)
+		if (currentMemory > 0 && currentMemory > limit)
 			aggressiveCleanup();
 		#end
 	}

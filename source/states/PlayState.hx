@@ -409,6 +409,9 @@ class PlayState extends MusicBeatState
 
 	public var luaTouchPad:TouchPad;
 	var gameplayStateGuard:backend.GameplayStateGuard;
+	#if android
+	private var memoryMonitorElapsed:Float = 0;
+	#end
 
 	override public function create()
 	{
@@ -3112,6 +3115,14 @@ class PlayState extends MusicBeatState
 			#end
 			return;
 		}
+		#if android
+		memoryMonitorElapsed += elapsed;
+		if (memoryMonitorElapsed >= 8.0)
+		{
+			memoryMonitorElapsed = 0;
+			backend.MemoryManager.autoMonitor();
+		}
+		#end
 		denseHitVisualsThisFrame = 0;
 		denseNotesSortedThisFrame = false;
 		denseVersionBopThisFrame = false;

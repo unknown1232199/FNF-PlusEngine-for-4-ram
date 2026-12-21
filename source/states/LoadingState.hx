@@ -745,8 +745,7 @@ class LoadingState extends MusicBeatState
 			threadCount = MAX_LOAD_THREADS;
 		// External flash storage gets slower when too many workers compete for it.
 		#if android
-		if (threadCount > 3)
-			threadCount = 3;
+		threadCount = Std.int(Math.min(threadCount, backend.MemoryProfile.getLoadingThreadLimit()));
 		#end
 		#else
 		var threadCount:Int = 1;

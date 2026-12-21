@@ -33,7 +33,8 @@ class AssetLoader
 	#if target.threaded
 	static final analyzerLock:sys.thread.Mutex = new sys.thread.Mutex();
 	#end
-	static inline final MAX_ANALYZER_BYTES:Int = 64 * 1024 * 1024;
+	static inline function analyzerBudgetBytes():Int
+		return MemoryProfile.getAnalyzerBudgetBytes();
 	#end
 
 	static inline function lockAnalyzer():Void
@@ -214,7 +215,7 @@ class AssetLoader
 						var buffer:AudioBuffer = AudioBuffer.fromVorbisFile(vorbis);
 						if (buffer != null)
 						{
-							var maxFrames = Std.int(MAX_ANALYZER_BYTES / Math.max(1, buffer.channels * (buffer.bitsPerSample / 8)));
+							var maxFrames = Std.int(analyzerBudgetBytes() / Math.max(1, buffer.channels * (buffer.bitsPerSample / 8)));
 							var allowed = haxe.Int64.compare(vorbis.pcmTotal(), haxe.Int64.ofInt(maxFrames)) <= 0;
 							lockAnalyzer();
 							streamedAudioPaths.set(buffer, path);
@@ -345,7 +346,7 @@ class AssetLoader
 				decoded = AudioBuffer.fromFile(path);
 			}
 			catch (_:Dynamic) {}
-			if (decoded != null && (decoded.data == null || decoded.data.length > MAX_ANALYZER_BYTES))
+			if (decoded != null && (decoded.data == null || decoded.data.length > analyzerBudgetBytes()))
 			{
 				decoded.dispose();
 				decoded = null;
