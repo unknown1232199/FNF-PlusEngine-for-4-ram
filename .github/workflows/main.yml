@@ -453,12 +453,14 @@ jobs:
         with:
           path: |
             ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/jars-9
             ~/.gradle/wrapper/dists
-          key: ${{ runner.os }}-plus-gradle-v2-${{ steps.gradle_templates.outputs.revision }}-${{ hashFiles('Project.xml', 'setup/unish-lib.sh') }}
+          key: ${{ runner.os }}-plus-gradle-v3-${{ steps.gradle_templates.outputs.revision }}-${{ hashFiles('Project.xml', 'setup/unish-lib.sh', 'setup/unish-openal.sh', 'source/mobile/android/**/build.gradle*', 'source/mobile/android/**/settings.gradle*') }}
           restore-keys: |
-            ${{ runner.os }}-plus-gradle-v2-${{ steps.gradle_templates.outputs.revision }}-${{ hashFiles('Project.xml', 'setup/unish-lib.sh') }}-partial-
-            ${{ runner.os }}-plus-gradle-v2-${{ steps.gradle_templates.outputs.revision }}-
-            ${{ runner.os }}-plus-gradle-v2-
+            ${{ runner.os }}-plus-gradle-v3-${{ steps.gradle_templates.outputs.revision }}-${{ hashFiles('Project.xml', 'setup/unish-lib.sh', 'setup/unish-openal.sh', 'source/mobile/android/**/build.gradle*', 'source/mobile/android/**/settings.gradle*') }}-partial-
+            ${{ runner.os }}-plus-gradle-v3-${{ steps.gradle_templates.outputs.revision }}-
+            ${{ runner.os }}-plus-gradle-v3-
 
       - name: Configure Lime
         run: |
@@ -572,6 +574,8 @@ jobs:
         with:
           path: |
             ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/caches/jars-9
             ~/.gradle/wrapper/dists
           key: ${{ steps.gradle_cache.outputs.cache-primary-key }}
 
