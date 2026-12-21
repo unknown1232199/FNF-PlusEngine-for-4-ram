@@ -2,6 +2,7 @@ package ::APP_PACKAGE::.launcher
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -102,6 +104,8 @@ class EngineLauncherActivity : ComponentActivity() {
 		private const val PREFS_NAME = "plus_engine_launcher"
 		private const val PREF_SHOW_LAUNCHER = "show_launcher"
 		private const val PREF_AUTO_START = "auto_start"
+		private const val PREF_GAME_LAUNCH_STARTED = "game_launch_started"
+		private const val TAG = "PlusEngineStartup"
 		private const val PRIMARY_ROOT_ID = "primary"
 		private val DOCUMENTS_UI_PACKAGES = listOf(null, "com.google.android.documentsui", "com.android.documentsui")
 	}
@@ -118,6 +122,7 @@ class EngineLauncherActivity : ComponentActivity() {
 	private var showLauncher by mutableStateOf(true)
 	private var autoStart by mutableStateOf(false)
 	private var gameLaunchPending = false
+	private var gameLaunchPaused = false
 	private var autoStartPosted = false
 
 	private val runtimePermissionLauncher = registerForActivityResult(
@@ -131,8 +136,14 @@ class EngineLauncherActivity : ComponentActivity() {
 		WindowCompat.setDecorFitsSystemWindows(window, true)
 		refreshLauncherPrefs()
 		refreshState()
+		val previousLaunch = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong(PREF_GAME_LAUNCH_STARTED, 0L)
+		val interruptedLaunch = previousLaunch > 0L && System.currentTimeMillis() - previousLaunch < 10 * 60 * 1000L
+		if (previousLaunch > 0L) {
+			getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().remove(PREF_GAME_LAUNCH_STARTED).apply()
+			appendStartupLog("Previous engine launch did not return normally; age=${System.currentTimeMillis() - previousLaunch}ms")
+		}
 
-		if (!showLauncher) {
+		if (!showLauncher && !interruptedLaunch) {
 			startGame()
 			return
 		}
@@ -164,12 +175,24 @@ class EngineLauncherActivity : ComponentActivity() {
 		}
 
 		queueAutoStartIfNeeded()
+		if (interruptedLaunch) showLaunchFailureNotice()
+	}
+
+	override fun onPause() {
+		if (gameLaunchPending) gameLaunchPaused = true
+		super.onPause()
 	}
 
 	override fun onResume() {
 		super.onResume()
 		requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
-		gameLaunchPending = false
+		if (gameLaunchPending && gameLaunchPaused) {
+			gameLaunchPending = false
+			gameLaunchPaused = false
+			getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().remove(PREF_GAME_LAUNCH_STARTED).apply()
+			appendStartupLog("Launcher resumed after game process left; engine may have crashed during startup")
+			showLaunchFailureNotice()
+		}
 		refreshLauncherPrefs()
 		refreshState()
 	}
@@ -215,16 +238,51 @@ class EngineLauncherActivity : ComponentActivity() {
 		if (gameLaunchPending) return
 
 		gameLaunchPending = true
+		gameLaunchPaused = false
+		getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+			.putLong(PREF_GAME_LAUNCH_STARTED, System.currentTimeMillis())
+			.commit()
+		appendStartupLog("Launching MainActivity; package=$packageName; version=${BuildConfig.VERSION_NAME}")
+		Log.i(TAG, "Starting game activity in separate :game process")
 		val intent = Intent(this, MainActivity::class.java)
 			.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
 		runCatching {
 			startActivity(intent)
+			appendStartupLog("MainActivity startActivity() returned without an exception")
 			if (!showLauncher) finish()
 		}.onFailure {
 			gameLaunchPending = false
+			getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().remove(PREF_GAME_LAUNCH_STARTED).apply()
+			appendStartupLog("startActivity failed: ${Log.getStackTraceString(it)}")
+			Log.e(TAG, "Could not start MainActivity", it)
 			Toast.makeText(this, it.localizedMessage ?: it.toString(), Toast.LENGTH_LONG).show()
 		}
+	}
+
+	private fun appendStartupLog(message: String) {
+		val line = "${System.currentTimeMillis()} $message\\n"
+		runCatching { File(filesDir, "plus_engine_startup.log").appendText(line) }
+		Log.i(TAG, message)
+	}
+
+	private fun showLaunchFailureNotice() {
+		val logFile = File(filesDir, "plus_engine_startup.log")
+		Log.e(TAG, "Game returned to launcher during startup. Diagnostic log: ${logFile.absolutePath}")
+		if (isFinishing || isDestroyed) return
+		AlertDialog.Builder(this)
+			.setTitle("FNF PLUS OPTGINE no pudo iniciar")
+			.setMessage("El engine se cerró durante el arranque. Se guardó un registro de inicio en:\\n${logFile.absolutePath}\\n\\nEste registro contiene eventos del launcher; no puede leer el logcat completo del sistema sin permisos especiales.")
+			.setPositiveButton("Entendido", null)
+			.setNeutralButton("Compartir registro") { _, _ ->
+				val share = Intent(Intent.ACTION_SEND).apply {
+					type = "text/plain"
+					putExtra(Intent.EXTRA_SUBJECT, "FNF PLUS OPTGINE startup log")
+					putExtra(Intent.EXTRA_TEXT, runCatching { logFile.readText() }.getOrDefault("No startup log available."))
+				}
+				startActivity(Intent.createChooser(share, "Compartir registro"))
+			}
+			.show()
 	}
 
 	private fun getGameDataDirectory(): File {
