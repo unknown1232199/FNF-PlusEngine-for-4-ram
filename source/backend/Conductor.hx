@@ -45,19 +45,9 @@ class Conductor
 
 	public static function getBPMFromSeconds(time:Float)
 	{
-		var lastChange:BPMChangeEvent = null;
 		final map = Conductor.bpmChangeMap;
-		final len = map.length;
-		for (i in 0...len)
-		{
-			final evt = map[i];
-			if (time >= evt.songTime)
-				lastChange = evt;
-			else
-				break;
-		}
-
-		return lastChange != null ? lastChange : defaultBPMChange();
+		final index = findBPMChangeIndex(map, time);
+		return index >= 0 ? map[index] : defaultBPMChange();
 	}
 
 	public static function getBPMFromStep(step:Float)
