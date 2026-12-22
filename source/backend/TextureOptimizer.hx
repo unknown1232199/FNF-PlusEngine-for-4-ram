@@ -2,8 +2,6 @@ package backend;
 
 import flixel.FlxG;
 import openfl.display.BitmapData;
-import openfl.geom.Matrix;
-import openfl.geom.Rectangle;
 
 /**
  * Optimizes textures for low-end devices
@@ -20,30 +18,29 @@ class TextureOptimizer
 	public static function optimize(bitmap:BitmapData, ?forceTier:Int = -1):BitmapData
 	{
 		#if !android
-		return bitmap; // No optimization on desktop
+		return bitmap;
 		#end
 
-		if (bitmap == null)
+		if (bitmap == null || bitmap.image == null || FlxG.stage == null || FlxG.stage.context3D == null)
 			return bitmap;
 
-		var tier:Int = forceTier;
-		if (tier == -1)
-		{
-			tier = 2;
-		}
+		var tier:Int = forceTier == -1 ? MemoryProfile.getTier() : forceTier;
+		if (tier > 2 || !ClientPrefs.data.cacheOnGPU)
+			return bitmap;
 
-		// On low-end, immediately dispose of CPU-side bitmap data after GPU upload
-		// This saves RAM without breaking coordinates
-		if (tier == 0 && bitmap.image != null)
+		try
 		{
-			// Lock bitmap to prevent modifications
 			bitmap.lock();
+			bitmap.image.premultiplied = true;
 
-			// Dispose of CPU-side image data (keeps GPU texture)
-			if (bitmap.image.data != null)
-			{
-				bitmap.image.data = null;
-			}
+			// Drop CPU pixels only after the GPU texture has been created successfully.
+			var texture = bitmap.getTexture(FlxG.stage.context3D);
+			if (texture != null && bitmap.image != null)
+				bitmap.disposeImage();
+		}
+		catch (e:Dynamic)
+		{
+			trace('[TextureOptimizer] GPU upload failed; keeping CPU bitmap: $e');
 		}
 
 		return bitmap;

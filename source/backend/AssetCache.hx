@@ -86,13 +86,13 @@ class AssetCache
 		}
 
 		if (allowGPU)
-			cacheBitmapOnGPU(bitmap);
-		#if android
-		else
 		{
+			#if android
 			bitmap = backend.TextureOptimizer.optimize(bitmap);
+			#else
+			cacheBitmapOnGPU(bitmap);
+			#end
 		}
-		#end
 
 		var graphic:FlxGraphic = FlxGraphic.fromBitmapData(bitmap, false, cacheKey);
 		graphic.persist = true;
