@@ -73,7 +73,8 @@ class MemoryManager
 		if (Paths.currentTrackedAssets.get(key) == graphic)
 			Paths.currentTrackedAssets.remove(key);
 		Paths.forgetAsset(key);
-		Assets.cache.removeBitmapData(key);
+		var assetKey:String = key.endsWith('#cpu') ? key.substr(0, key.length - 4) : key;
+		Assets.cache.removeBitmapData(assetKey);
 		return true;
 	}
 
@@ -124,14 +125,28 @@ class MemoryManager
 		// Search OpenFL assets
 		var foundPath:String = Paths.getPath(imagePath, IMAGE);
 
-		// Search the FlxG cache
+		// Search the FlxG cache, including CPU-only bitmap entries.
 		var graphic:FlxGraphic = FlxG.bitmap.get(foundPath);
 		if (graphic == null)
 		{
-			// Try the mods path
+			var cpuPath:String = foundPath + '#cpu';
+			graphic = FlxG.bitmap.get(cpuPath);
+			if (graphic != null)
+				foundPath = cpuPath;
+		}
+		if (graphic == null)
+		{
+			// Try the mods path.
 			#if MODS_ALLOWED
 			foundPath = Paths.modsImages(path);
 			graphic = FlxG.bitmap.get(foundPath);
+			if (graphic == null)
+			{
+				var cpuPath:String = foundPath + '#cpu';
+				graphic = FlxG.bitmap.get(cpuPath);
+				if (graphic != null)
+					foundPath = cpuPath;
+			}
 			#end
 		}
 

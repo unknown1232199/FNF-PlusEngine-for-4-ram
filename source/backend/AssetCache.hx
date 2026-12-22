@@ -23,7 +23,18 @@ class AssetCache
 		localTrackedAssets.push(key);
 	}
 
-	public static function isRemembered(key:String):Bool
+	public static function syncLocalTracking():Void
+	{
+		localTrackedAssetSet.clear();
+		if (localTrackedAssets == null)
+			return;
+
+		for (key in localTrackedAssets)
+			if (key != null)
+				localTrackedAssetSet.set(key, true);
+	}
+
+	public static function isRemembered(key:String, checkLegacyArray:Bool = true):Bool
 	{
 		if (key == null)
 			return false;
@@ -32,7 +43,7 @@ class AssetCache
 			return true;
 
 		// Keep compatibility with scripts that still modify the legacy public array.
-		if (localTrackedAssets.contains(key))
+		if (checkLegacyArray && localTrackedAssets != null && localTrackedAssets.contains(key))
 		{
 			localTrackedAssetSet.set(key, true);
 			return true;

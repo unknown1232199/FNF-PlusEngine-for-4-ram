@@ -14,6 +14,7 @@ import openfl.geom.Rectangle;
 import lime.utils.Assets;
 import flash.media.Sound;
 import haxe.Json;
+import haxe.ds.ObjectMap;
 #if MODS_ALLOWED
 import sys.FileSystem;
 import sys.io.File;
@@ -132,6 +133,8 @@ class Paths
 	static var animateAtlasAnimationCache:Map<String, String> = [];
 	static var animateAtlasSpriteJsonCache:Map<String, Array<String>> = [];
 	static var animateAtlasPageKeysCache:Map<String, Array<String>> = [];
+	static var animateAtlasCacheOrder:Array<String> = [];
+	static inline final MAX_ANIMATE_ATLAS_CACHE_ENTRIES:Int = 16;
 	private static var initialized:Bool = false;
 
 	public static function init():Void
@@ -219,6 +222,29 @@ class Paths
 		return mod + '::' + key.trim();
 	}
 
+	static inline function maxAnimateAtlasCacheEntries():Int
+	{
+		#if mobile
+		return MemoryProfile.getTier() <= 2 ? 8 : MAX_ANIMATE_ATLAS_CACHE_ENTRIES;
+		#else
+		return MAX_ANIMATE_ATLAS_CACHE_ENTRIES;
+		#end
+	}
+
+	static function touchAnimateAtlasCache(cacheKey:String):Void
+	{
+		animateAtlasCacheOrder.remove(cacheKey);
+		animateAtlasCacheOrder.push(cacheKey);
+		while (animateAtlasCacheOrder.length > maxAnimateAtlasCacheEntries())
+		{
+			var expired:String = animateAtlasCacheOrder.shift();
+			animateAtlasExistenceCache.remove(expired);
+			animateAtlasAnimationCache.remove(expired);
+			animateAtlasSpriteJsonCache.remove(expired);
+			animateAtlasPageKeysCache.remove(expired);
+		}
+	}
+
 	static function cacheAnimateAtlasData(key:String):Bool
 	{
 		if (key == null)
@@ -231,12 +257,16 @@ class Paths
 		var cacheKey:String = animateAtlasCacheKey(key);
 
 		if (animateAtlasExistenceCache.exists(cacheKey))
+		{
+			touchAnimateAtlasCache(cacheKey);
 			return animateAtlasExistenceCache.get(cacheKey);
+		}
 
 		var animationJson:String = getTextFromFile('images/$key/Animation.json');
 		if (animationJson == null)
 		{
 			animateAtlasExistenceCache.set(cacheKey, false);
+			touchAnimateAtlasCache(cacheKey);
 			return false;
 		}
 
@@ -264,11 +294,15 @@ class Paths
 		var exists:Bool = pageKeys.length > 0;
 		animateAtlasExistenceCache.set(cacheKey, exists);
 		if (!exists)
+		{
+			touchAnimateAtlasCache(cacheKey);
 			return false;
+		}
 
 		animateAtlasAnimationCache.set(cacheKey, animationJson);
 		animateAtlasSpriteJsonCache.set(cacheKey, spriteJsons);
 		animateAtlasPageKeysCache.set(cacheKey, pageKeys);
+		touchAnimateAtlasCache(cacheKey);
 		return true;
 	}
 
@@ -310,13 +344,14 @@ class Paths
 	// haya I love you for the base cache dump I took to the max
 	public static function clearUnusedMemory(runGarbageCollector:Bool = false)
 	{
+		AssetCache.syncLocalTracking();
 		var keysToRemove:Array<String> = [];
 
 		// clear non local assets in the tracked assets list
 		for (key in currentTrackedAssets.keys())
 		{
 			// if it is not currently contained within the used local assets
-			if (!AssetCache.isRemembered(key) && !isAssetExcluded(key))
+			if (!AssetCache.isRemembered(key, false) && !isAssetExcluded(key))
 			{
 				if (destroyGraphic(currentTrackedAssets.get(key)))
 					keysToRemove.push(key); // and remove the key from local cache map
@@ -375,12 +410,13 @@ class Paths
 			if (destroyGraphic(graphic))
 				destroyedGraphics++;
 
+		AssetCache.syncLocalTracking();
 		var soundsToRemove:Array<String> = [];
 
 		// clear all sounds that are cached
 		for (key => asset in currentTrackedSounds)
 		{
-			if (!AssetCache.isRemembered(key) && !isAssetExcluded(key) && asset != null)
+			if (!AssetCache.isRemembered(key, false) && !isAssetExcluded(key) && asset != null)
 			{
 				Assets.cache.clear(key);
 				soundsToRemove.push(key);
@@ -403,7 +439,7 @@ class Paths
 
 	public static function freeGraphicsFromMemory()
 	{
-		var protectedGfx:Array<FlxGraphic> = [];
+		var protectedGfx:ObjectMap<FlxGraphic, Bool> = new ObjectMap();
 		var keysToRemove:Array<String> = [];
 
 		function checkForGraphics(spr:Dynamic)
@@ -426,7 +462,7 @@ class Paths
 				var gfx:FlxGraphic = Reflect.getProperty(spr, 'graphic');
 				if (gfx != null)
 				{
-					protectedGfx.push(gfx);
+					protectedGfx.set(gfx, true);
 				}
 			}
 			// catch(haxe.Exception) {}
@@ -445,7 +481,7 @@ class Paths
 			if (!isAssetExcluded(key))
 			{
 				var graphic:FlxGraphic = currentTrackedAssets.get(key);
-				if (!protectedGfx.contains(graphic))
+				if (!protectedGfx.exists(graphic))
 				{
 					if (destroyGraphic(graphic))
 						keysToRemove.push(key); // and remove the key from local cache map
@@ -745,7 +781,7 @@ class Paths
 
 	static public function getMultiAtlas(keys:Array<String>, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
-		var parentFrames:FlxAtlasFrames = Paths.getAtlas(keys[0].trim());
+		var parentFrames:FlxAtlasFrames = Paths.getAtlas(keys[0].trim(), parentFolder, allowGPU);
 		if (keys.length > 1)
 		{
 			var original:FlxAtlasFrames = parentFrames;
