@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SDL uses MaterialAlertDialogBuilder for native message boxes. -->
+    <!-- MaterialComponents inherits from AppCompat, satisfying ThemeEnforcement. -->
+    <style name="PlusEngineMaterialTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

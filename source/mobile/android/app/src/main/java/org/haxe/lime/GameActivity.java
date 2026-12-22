@@ -338,6 +338,9 @@ public class GameActivity extends SDLActivity {
 		}
 
 		super.onCreate (state);
+		android.util.TypedValue materialPrimary = new android.util.TypedValue ();
+		boolean hasMaterialPrimary = getTheme ().resolveAttribute (com.google.android.material.R.attr.colorPrimary, materialPrimary, true);
+		Log.i ("PlusEngineTheme", "GameActivity theme initialized; Material colorPrimary resolved=" + hasMaterialPrimary + ", package=" + getPackageName ());
 		registerFileDialogLaunchers ();
 
 		orientationListener = new OrientationEventListener(this) {
