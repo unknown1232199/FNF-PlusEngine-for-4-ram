@@ -3471,11 +3471,17 @@ class PlayState extends MusicBeatState
 					}
 					else
 					{
-						notes.forEachAlive(function(daNote:Note)
+						// Before the countdown starts, clear note hit state without
+						// allocating a callback closure every frame.
+						var noteMembers:Array<Note> = notes.members;
+						var noteCount:Int = notes.length;
+						for (noteIndex in 0...noteCount)
 						{
+							var daNote:Note = noteMembers[noteIndex];
+							if (daNote == null || !daNote.exists || !daNote.alive) continue;
 							daNote.canBeHit = false;
 							daNote.wasGoodHit = false;
-						});
+						}
 					}
 				}
 			}
