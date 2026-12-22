@@ -19,6 +19,7 @@ class MemoryUtil
 {
 	#if (linux || android)
 	private static final TASK_MEMORY_REGEX:EReg = ~/^VmRSS:\s+(\d+)\s+kB/m;
+	private static final AVAILABLE_MEMORY_REGEX:EReg = ~/^MemAvailable:\s+(\d+)\s+kB/m;
 	#end
 
 	private static inline final GC_STAT_COLLECTIONS:Int = 0;
@@ -103,6 +104,33 @@ class MemoryUtil
 		}
 		#end
 
+		return 0.0;
+	}
+
+	/** Returns currently available system memory in MB, or 0 when unavailable. */
+	public static function getAvailableSystemRAMMB():Float
+	{
+		#if (linux || android)
+		try
+		{
+			final input:sys.io.FileInput = sys.io.File.read('/proc/meminfo', false);
+			while (!input.eof())
+			{
+				var line:String = input.readLine();
+				if (AVAILABLE_MEMORY_REGEX.match(line))
+				{
+					final kb:Float = Std.parseFloat(AVAILABLE_MEMORY_REGEX.matched(1));
+					input.close();
+					return !Math.isNaN(kb) ? kb / 1024.0 : 0.0;
+				}
+			}
+			input.close();
+		}
+		catch (e:Dynamic)
+		{
+			trace('Error reading available system memory: $e');
+		}
+		#end
 		return 0.0;
 	}
 

@@ -109,10 +109,10 @@ class MemoryProfile
 	{
 		return switch (getTier())
 		{
-			case 0: 360;
-			case 1: 480;
-			case 2: 640;
-			default: 900;
+			case 0: 512;
+			case 1: 768;
+			case 2: 1024;
+			default: 1280;
 		};
 	}
 }
