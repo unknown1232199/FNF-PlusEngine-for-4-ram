@@ -332,7 +332,7 @@ jobs:
   build_android:
     name: Build Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
       MAVEN_CENTRAL_ORIGINAL: https://repo.maven.apache.org/maven2/
