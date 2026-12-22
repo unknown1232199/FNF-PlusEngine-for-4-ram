@@ -330,12 +330,21 @@ jobs:
           compression-level: 0
 
   build_android:
-    name: Build Android
+    name: Build Android (${{ matrix.abi }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
       MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
       MAVEN_CENTRAL_ORIGINAL: https://repo.maven.apache.org/maven2/
+      ANDROID_ABI: ${{ matrix.abi }}
+    strategy:
+      fail-fast: false
+      matrix:
+        abi:
+          - armeabi-v7a
+          - arm64-v8a
+          - x86
+          - x86_64
     needs: check_platforms
     if: needs.check_platforms.outputs.build_android == 'true'
 
@@ -413,9 +422,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-plus-ndk-ccache-v1-27.3.13750724-${{ hashFiles('Project.xml', 'source/**/*.cpp', 'source/**/*.h') }}
+          key: ${{ runner.os }}-plus-ndk-ccache-v2-27.3.13750724-${{ matrix.abi }}-${{ hashFiles('Project.xml', 'source/**/*.cpp', 'source/**/*.h') }}
           restore-keys: |
-            ${{ runner.os }}-plus-ndk-ccache-v1-27.3.13750724-
+            ${{ runner.os }}-plus-ndk-ccache-v2-27.3.13750724-${{ matrix.abi }}-
 
       - name: Prepare Haxelib repository
         run: |
@@ -541,7 +550,7 @@ jobs:
           EOF
           rm -rf export build
 
-      - name: Build
+      - name: Build Android (single ABI, with retry)
         id: android_build
         run: |
           set -o pipefail
@@ -553,29 +562,19 @@ jobs:
             done
           }
 
-          # Resolve the plugin classpath before spending time on native compilation.
+          case "$ANDROID_ABI" in
+            armeabi-v7a) lime_abi_flag=-ONLY_ARMV7 ;;
+            arm64-v8a)   lime_abi_flag=-ONLY_ARM64 ;;
+            x86)         lime_abi_flag=-ONLY_X86 ;;
+            x86_64)      lime_abi_flag=-ONLY_X86_64 ;;
+            *) echo "::error::Unsupported Android ABI: $ANDROID_ABI"; exit 1 ;;
+          esac
+          echo "Building $ANDROID_ABI with Lime flag $lime_abi_flag"
+
           build_android() {
-            local gradle_root
-            haxelib run lime update Project.xml android --app-version="${APP_VERSION}" \
-              -D officialBuild -release -DHXCPP_IGNORE_WARNINGS || return $?
-            gradle_root="$(find export/release -type f -path '*/bin/gradlew' -print -quit)"
-            if [[ -z "$gradle_root" ]]; then
-              echo "::error::Lime did not generate the Android Gradle wrapper"
-              return 1
-            fi
-            gradle_root="$(dirname "$gradle_root")"
-            grep -q 'pluginManagement' "$gradle_root/settings.gradle.kts" || {
-              echo "::error::Generated Gradle settings are missing the CI plugin repositories"
-              return 1
-            }
-            gradle_properties="$gradle_root/gradle.properties"
-            touch "$gradle_properties"
-            grep -qxF 'org.gradle.caching=true' "$gradle_properties" || echo 'org.gradle.caching=true' >> "$gradle_properties"
-            grep -qxF 'org.gradle.parallel=true' "$gradle_properties" || echo 'org.gradle.parallel=true' >> "$gradle_properties"
-            # Resolve plugin dependencies before native compilation to fail early on repository outages.
-            (cd "$gradle_root" && bash ./gradlew :app:help --no-configure-on-demand) || return $?
             haxelib run lime build Project.xml android --app-version="${APP_VERSION}" \
-              -D officialBuild -release -DHXCPP_IGNORE_WARNINGS
+              -D officialBuild -release -DHXCPP_IGNORE_WARNINGS \
+              -D "android_abi=${ANDROID_ABI}" "$lime_abi_flag"
           }
 
           repository="$MAVEN_CENTRAL_MIRROR"
@@ -588,8 +587,8 @@ jobs:
           fi
 
           for attempt in 1 2 3; do
-            echo "Android attempt $attempt/3; Maven Central: $repository"
-            log="$RUNNER_TEMP/android-build-$attempt.log"
+            echo "Android build attempt $attempt/3; Maven Central: $repository"
+            log="$RUNNER_TEMP/android-gradle-$attempt.log"
             if PLUS_MAVEN_CENTRAL_URL="$repository" build_android 2>&1 | tee "$log"; then
               echo "transient=false" >> "$GITHUB_OUTPUT"
               exit 0
@@ -619,6 +618,22 @@ jobs:
               repository="$alternate"
             fi
           done
+
+      - name: Verify native ABI
+        run: |
+          shopt -s nullglob
+          libs=(export/release/android/bin/app/src/main/jniLibs/*/libApplicationMain.so)
+          if [ "${#libs[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one ABI native library, found ${#libs[@]}: ${libs[*]}"
+            find export/release/android -name '*.so' -print 2>/dev/null | sort || true
+            exit 1
+          fi
+          found_abi="$(basename "$(dirname "${libs[0]}")")"
+          if [ "$found_abi" != "$ANDROID_ABI" ]; then
+            echo "::error::Expected ABI '$ANDROID_ABI' but native build produced '$found_abi'"
+            exit 1
+          fi
+          echo "Verified single-ABI native build: $found_abi"
 
       - name: Show native compiler cache statistics
         if: always()
@@ -670,44 +685,23 @@ jobs:
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
-          name: android-build-logs
-          path: ${{ runner.temp }}/android-build-*.log
+          name: android-build-logs-${{ matrix.abi }}
+          path: ${{ runner.temp }}/android-gradle-*.log
           if-no-files-found: warn
           retention-days: 7
 
       - name: Package artifact
         run: |
-          python3 setup/collect-android-apks.py export/release/android/bin/app/build/outputs/apk/release dist
+          mkdir -p dist
+          python3 setup/collect-android-apks.py \
+            export/release/android/bin/app/build/outputs/apk/release dist \
+            --abis "${ANDROID_ABI}"
 
-      - name: Upload Android armeabi-v7a
+      - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: android-armeabi-v7a-artifact
-          path: dist/FNF-PlusEngine-android-armeabi-v7a.apk
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: Upload Android arm64-v8a
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-arm64-v8a-artifact
-          path: dist/FNF-PlusEngine-android-arm64-v8a.apk
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: Upload Android x86
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-x86-artifact
-          path: dist/FNF-PlusEngine-android-x86.apk
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: Upload Android x86_64
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-x86_64-artifact
-          path: dist/FNF-PlusEngine-android-x86_64.apk
+          name: android-${{ matrix.abi }}-artifact
+          path: dist/FNF-PlusEngine-android-${{ matrix.abi }}.apk
           if-no-files-found: error
           compression-level: 0
 
