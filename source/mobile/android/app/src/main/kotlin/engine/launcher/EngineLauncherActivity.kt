@@ -286,16 +286,16 @@ class EngineLauncherActivity : ComponentActivity() {
 		report.appendLine("FNF PLUS OPTGINE - FULL STARTUP DIAGNOSTIC")
 		report.appendLine("Generated: " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", java.util.Locale.US).format(java.util.Date()))
 		report.appendLine("Package: $packageName")
-		report.appendLine("Version: \${BuildConfig.VERSION_NAME} (\${BuildConfig.VERSION_CODE})")
-		report.appendLine("Device: \${Build.MANUFACTURER} \${Build.MODEL}")
-		report.appendLine("Android: \${Build.VERSION.RELEASE} (SDK \${Build.VERSION.SDK_INT})")
-		report.appendLine("Build: \${Build.DISPLAY}; fingerprint=\${Build.FINGERPRINT}")
-		report.appendLine("ABIs: \${Build.SUPPORTED_ABIS.joinToString()}")
-		report.appendLine("RAM total: \${memoryInfo.totalMem / 1024 / 1024} MB")
-		report.appendLine("RAM available: \${memoryInfo.availMem / 1024 / 1024} MB")
-		report.appendLine("Low memory: \${memoryInfo.lowMemory}; threshold=\${memoryInfo.threshold / 1024 / 1024} MB")
-		report.appendLine("App PSS: \${appMemory.totalPss} KB; private dirty: \${appMemory.totalPrivateDirty} KB")
-		report.appendLine("Log location: \${diagnosticFile().absolutePath}")
+		report.appendLine("Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+		report.appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+		report.appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+		report.appendLine("Build: ${Build.DISPLAY}; fingerprint=${Build.FINGERPRINT}")
+		report.appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString()}")
+		report.appendLine("RAM total: ${memoryInfo.totalMem / 1024 / 1024} MB")
+		report.appendLine("RAM available: ${memoryInfo.availMem / 1024 / 1024} MB")
+		report.appendLine("Low memory: ${memoryInfo.lowMemory}; threshold=${memoryInfo.threshold / 1024 / 1024} MB")
+		report.appendLine("App PSS: ${appMemory.totalPss} KB; private dirty: ${appMemory.totalPrivateDirty} KB")
+		report.appendLine("Log location: ${diagnosticFile().absolutePath}")
 		report.appendLine("\n===== LAUNCHER / ENGINE EVENTS =====")
 		report.appendLine(runCatching { diagnosticFile().readText() }.getOrDefault("(No previous launcher events)"))
 		report.appendLine("\n===== ANDROID LOGCAT (entries visible to this app) =====")
@@ -304,7 +304,7 @@ class EngineLauncherActivity : ComponentActivity() {
 			val output = process.inputStream.bufferedReader().use { it.readText() }
 			process.waitFor()
 			output
-		}.getOrElse { "Unable to read logcat: \${it.javaClass.name}: \${it.message}" }
+		}.getOrElse { "Unable to read logcat: ${it.javaClass.name}: ${it.message}" }
 		report.appendLine(logcat)
 		return report.toString()
 	}
@@ -315,7 +315,7 @@ class EngineLauncherActivity : ComponentActivity() {
 			diagnosticDirectory().mkdirs()
 			diagnosticFile().writeText(content)
 			diagnosticFile().absolutePath
-		}.getOrElse { "Could not save file: \${it.message}" }
+		}.getOrElse { "Could not save file: ${it.message}" }
 		appendStartupLog("Diagnostic report generated; path=$saved")
 		val share = Intent(Intent.ACTION_SEND).apply {
 			type = "text/plain"
@@ -347,7 +347,8 @@ class EngineLauncherActivity : ComponentActivity() {
 	private fun openFolderInFiles(folder: File) {
 		folder.mkdirs()
 
-		val target = getDocumentsUiFolderTarget(folder)		if (target == null) {
+		val target = getDocumentsUiFolderTarget(folder)
+		if (target == null) {
 			Toast.makeText(this, folder.absolutePath, Toast.LENGTH_LONG).show()
 			return
 		}
