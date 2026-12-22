@@ -39,7 +39,11 @@ class LoadingState extends MusicBeatState
 	static var progressMutex:Mutex = new Mutex();
 	static var threadPool:LoadTaskGroup = null;
 
+	#if android
+	static inline var LOAD_STALL_TIMEOUT:Float = 180.0;
+#else
 	static inline var LOAD_STALL_TIMEOUT:Float = 30.0;
+#end
 	static inline var MAX_LOAD_THREADS:Int = 6;
 
 	// Timeout system
@@ -49,7 +53,11 @@ class LoadingState extends MusicBeatState
 	public var timeoutWarning:FlxText; // Mensaje de advertencia
 	public var canEscape:Bool = false;
 
-	static final TIMEOUT_DURATION:Float = 5.0; // 5 segundos
+	#if android
+	static final TIMEOUT_DURATION:Float = 60.0;
+#else
+	static final TIMEOUT_DURATION:Float = 5.0;
+#end
 
 	function new(target:FlxState, stopMusic:Bool)
 	{
