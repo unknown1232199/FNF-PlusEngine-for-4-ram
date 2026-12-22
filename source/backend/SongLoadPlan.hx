@@ -42,6 +42,15 @@ class SongLoadPlan
 	public static inline final ULTRA_DENSE_CHART_THRESHOLD:Int = 1000000;
 	static inline final MAX_CACHED_PLANS:Int = 3;
 
+	static inline function maxCachedPlans():Int
+	{
+		#if mobile
+		return MemoryProfile.getCachedChartPlanLimit();
+		#else
+		return MAX_CACHED_PLANS;
+		#end
+	}
+
 	public static var current(default, null):SongLoadPlan;
 	static var plans:Map<String, SongLoadPlan> = [];
 	static var planOrder:Array<String> = [];
@@ -210,7 +219,7 @@ class SongLoadPlan
 		current = new SongLoadPlan(song, key);
 		plans.set(key, current);
 		touch(key);
-		while (planOrder.length > MAX_CACHED_PLANS)
+		while (planOrder.length > maxCachedPlans())
 			plans.remove(planOrder.shift());
 		SongLoadMetrics.recordPlan(current);
 		return current;

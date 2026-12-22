@@ -90,7 +90,11 @@ class CompiledChartCache
 				return;
 			}
 		pendingSaves.push({sourcePath: sourcePath, song: song});
-		while (pendingSaves.length > 2)
+		var maxPendingSaves:Int = 2;
+		#if mobile
+		maxPendingSaves = MemoryProfile.getPendingChartSaveLimit();
+		#end
+		while (pendingSaves.length > maxPendingSaves)
 			pendingSaves.shift();
 	}
 

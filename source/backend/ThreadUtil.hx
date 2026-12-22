@@ -19,7 +19,7 @@ class ThreadUtil
 	 * Maximum number of threads in the pool
 	 * Lower on mobile to save resources
 	 */
-	public static var maxThreads:Int = #if android 2 #else 4 #end;
+	public static var maxThreads:Int = #if android 1 #else 4 #end;
 
 	/**
 	 * Active threads in the pool
@@ -56,6 +56,10 @@ class ThreadUtil
 		if (__initialized)
 			return;
 
+		#if android
+		// Use the detected RAM tier before the first worker is created.
+		maxThreads = MemoryProfile.getLoadingThreadLimit();
+		#end
 		__threads = [];
 		__pendingExecs = new Deque();
 		__threadMutex = new Mutex();

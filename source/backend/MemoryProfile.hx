@@ -37,6 +37,18 @@ class MemoryProfile
 		};
 	}
 
+	/** Keep only the active chart plan on devices with 4 GB RAM or less. */
+	public static function getCachedChartPlanLimit():Int
+	{
+		return getTier() <= 2 ? 1 : 2;
+	}
+
+	/** Pending serialized charts retain their source object until the save is flushed. */
+	public static function getPendingChartSaveLimit():Int
+	{
+		return getTier() <= 2 ? 1 : 2;
+	}
+
 	public static function getAnalyzerBudgetBytes():Int
 	{
 		return switch (getTier())

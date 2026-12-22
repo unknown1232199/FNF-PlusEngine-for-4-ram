@@ -17,6 +17,10 @@ import slushithings.cpp.CPPInterface;
 @:nullSafety
 class MemoryUtil
 {
+	#if (linux || android)
+	private static final TASK_MEMORY_REGEX:EReg = ~/^VmRSS:\s+(\d+)\s+kB/m;
+	#end
+
 	private static inline final GC_STAT_COLLECTIONS:Int = 0;
 	private static inline final GC_STAT_TOTAL_MS:Int = 1;
 	private static inline final GC_STAT_LAST_MS:Int = 2;
@@ -71,7 +75,6 @@ class MemoryUtil
 			final input:sys.io.FileInput = sys.io.File.read('/proc/self/status', false);
 			#end
 
-			final regex:EReg = ~/^VmRSS:\s+(\d+)\s+kB/m;
 			var line:String;
 			do
 			{
@@ -82,11 +85,11 @@ class MemoryUtil
 				}
 				line = input.readLine();
 			}
-			while (!regex.match(line));
+			while (!TASK_MEMORY_REGEX.match(line));
 
 			input.close();
 
-			final kb:Float = Std.parseFloat(regex.matched(1));
+			final kb:Float = Std.parseFloat(TASK_MEMORY_REGEX.matched(1));
 
 			if (!Math.isNaN(kb))
 			{
