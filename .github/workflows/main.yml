@@ -60,6 +60,11 @@ on:
 permissions:
   contents: read
 
+# New pushes supersede older builds on the same branch only.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   APP_VERSION: 4.0.0-${{ github.run_id }}
   HAXE_VERSION: 4.3.7
@@ -386,10 +391,34 @@ jobs:
             echo "$SDK_ROOT/platform-tools"
           } >> "$GITHUB_PATH"
 
+      - name: Prepare Haxelib repository
+        run: |
+          mkdir -p "$HOME/haxelib"
+          haxelib setup "$HOME/haxelib"
+
+      - name: Restore Haxelib libraries
+        id: haxelib_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/haxelib
+          key: ${{ runner.os }}-haxelib-v1-haxe-${{ env.HAXE_VERSION }}-${{ hashFiles('Project.xml', 'setup/unish-lib.sh', 'setup/unish-openal.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-haxelib-v1-haxe-${{ env.HAXE_VERSION }}-
+
       - name: Install libraries
         run: |
           chmod +x ./setup/unish-lib.sh
           ./setup/unish-lib.sh
+          echo "Installed Haxelib libraries:"
+          haxelib list
+
+      - name: Save Haxelib libraries
+        if: ${{ !cancelled() && steps.haxelib_cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ~/haxelib
+          key: ${{ steps.haxelib_cache.outputs.cache-primary-key }}
 
       - name: Configure Gradle dependency and plugin repositories
         id: gradle_templates
@@ -568,7 +597,7 @@ jobs:
           fi
 
       - name: Save Gradle downloads
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && steps.gradle_cache_ready.outputs.ready == 'true' && steps.android_build.outcome == 'success' && steps.gradle_cache.outputs.cache-hit != 'true' && steps.gradle_cache.outputs.cache-primary-key != '' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev-very-opt') && steps.gradle_cache_ready.outputs.ready == 'true' && steps.android_build.outcome == 'success' && steps.gradle_cache.outputs.cache-hit != 'true' && steps.gradle_cache.outputs.cache-primary-key != '' }}
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
@@ -580,7 +609,7 @@ jobs:
           key: ${{ steps.gradle_cache.outputs.cache-primary-key }}
 
       - name: Preserve partial Gradle downloads
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && steps.gradle_cache_ready.outputs.ready == 'true' && steps.android_build.outcome == 'failure' && steps.android_build.outputs.transient == 'true' && steps.gradle_cache.outputs.cache-primary-key != '' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev-very-opt') && steps.gradle_cache_ready.outputs.ready == 'true' && steps.android_build.outcome == 'failure' && steps.android_build.outputs.transient == 'true' && steps.gradle_cache.outputs.cache-primary-key != '' }}
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
