@@ -3,6 +3,7 @@ package objects;
 import flixel.sound.FlxSound;
 
 #if funkin.vis
+import funkin.vis.dsp.Bar;
 import funkin.vis.dsp.SpectralAnalyzer;
 import lime.media.AudioSource;
 #end

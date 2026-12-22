@@ -29,6 +29,7 @@ import openfl.geom.Matrix;
 import openfl.utils.AssetType;
 import openfl.utils.Assets;
 #if funkin.vis
+import funkin.vis.dsp.Bar;
 import funkin.vis.dsp.SpectralAnalyzer;
 #end
 #if (target.threaded && sys)
@@ -175,7 +176,7 @@ class FreeplayStatePlus extends MusicBeatState
 
 	#if funkin.vis
 	public var _analyzer:SpectralAnalyzer = null;
-	public var _analyzerLevels:Array<Dynamic> = null;
+	public var _analyzerLevels:Array<Bar> = null;
 	public var _vizAnalyzerSource:lime.media.AudioSource = null;
 	public var _needsAnalyzerInit:Bool = false;
 	public var _vizMusicRef:FlxSound = null;

@@ -15,6 +15,7 @@ import states.TitleState;
 import states.editors.MasterEditorMenu;
 import options.OptionsState;
 #if funkin.vis
+import funkin.vis.dsp.Bar;
 import funkin.vis.dsp.SpectralAnalyzer;
 #end
 
@@ -50,7 +51,7 @@ class MainMenuStatePlus extends MusicBeatState
 	var beatPulse:Float = 0;
 	#if funkin.vis
 	var analyzer:SpectralAnalyzer;
-	var analyzerLevels:Array<Dynamic>;
+	var analyzerLevels:Array<Bar>;
 	var analyzerSource:lime.media.AudioSource;
 	var analyzerMusic:FlxSound;
 	var analyzerPending:Bool = true;
