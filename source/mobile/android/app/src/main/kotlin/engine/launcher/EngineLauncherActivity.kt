@@ -3,6 +3,7 @@ package ::APP_PACKAGE::.launcher
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.ActivityManager
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Debug
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Log
@@ -158,6 +160,7 @@ class EngineLauncherActivity : ComponentActivity() {
 					showLauncher = showLauncher,
 					autoStart = autoStart,
 					onStartGame = ::startGame,
+					onShareDiagnostics = ::shareDiagnostics,
 					onShowLauncherChange = ::updateShowLauncher,
 					onAutoStartChange = ::updateAutoStart,
 					onOpenData = { openFolderInFiles(getGameDataDirectory()) },
@@ -242,14 +245,14 @@ class EngineLauncherActivity : ComponentActivity() {
 		getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
 			.putLong(PREF_GAME_LAUNCH_STARTED, System.currentTimeMillis())
 			.commit()
-		appendStartupLog("Launching MainActivity; package=$packageName; version=${BuildConfig.VERSION_NAME}")
+		appendStartupLog("STAGE: launch_requested; package=$packageName; version=${BuildConfig.VERSION_NAME}")
 		Log.i(TAG, "Starting game activity in separate :game process")
 		val intent = Intent(this, MainActivity::class.java)
 			.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
 		runCatching {
 			startActivity(intent)
-			appendStartupLog("MainActivity startActivity() returned without an exception")
+			appendStartupLog("STAGE: activity_started; MainActivity startActivity() returned without an exception")
 			if (!showLauncher) finish()
 		}.onFailure {
 			gameLaunchPending = false
@@ -260,31 +263,78 @@ class EngineLauncherActivity : ComponentActivity() {
 		}
 	}
 
+	private fun diagnosticDirectory(): File =
+		File(Environment.getExternalStorageDirectory(), "Android/media/$packageName/logs")
+
+	private fun diagnosticFile(): File = File(diagnosticDirectory(), "fnf_plus_optgine_diagnostic.txt")
+
 	private fun appendStartupLog(message: String) {
-		val line = "${System.currentTimeMillis()} $message\\n"
+		val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())
+		val line = "$timestamp | $message\n"
+		runCatching { diagnosticDirectory().mkdirs(); diagnosticFile().appendText(line) }
 		runCatching { File(filesDir, "plus_engine_startup.log").appendText(line) }
 		Log.i(TAG, message)
 	}
 
+	private fun buildDiagnosticReport(): String {
+		val report = StringBuilder()
+		val memory = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+		val memoryInfo = ActivityManager.MemoryInfo()
+		memory.getMemoryInfo(memoryInfo)
+		val appMemory = Debug.MemoryInfo()
+		runCatching { Debug.getMemoryInfo(appMemory) }
+		report.appendLine("FNF PLUS OPTGINE - FULL STARTUP DIAGNOSTIC")
+		report.appendLine("Generated: " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", java.util.Locale.US).format(java.util.Date()))
+		report.appendLine("Package: $packageName")
+		report.appendLine("Version: \${BuildConfig.VERSION_NAME} (\${BuildConfig.VERSION_CODE})")
+		report.appendLine("Device: \${Build.MANUFACTURER} \${Build.MODEL}")
+		report.appendLine("Android: \${Build.VERSION.RELEASE} (SDK \${Build.VERSION.SDK_INT})")
+		report.appendLine("Build: \${Build.DISPLAY}; fingerprint=\${Build.FINGERPRINT}")
+		report.appendLine("ABIs: \${Build.SUPPORTED_ABIS.joinToString()}")
+		report.appendLine("RAM total: \${memoryInfo.totalMem / 1024 / 1024} MB")
+		report.appendLine("RAM available: \${memoryInfo.availMem / 1024 / 1024} MB")
+		report.appendLine("Low memory: \${memoryInfo.lowMemory}; threshold=\${memoryInfo.threshold / 1024 / 1024} MB")
+		report.appendLine("App PSS: \${appMemory.totalPss} KB; private dirty: \${appMemory.totalPrivateDirty} KB")
+		report.appendLine("Log location: \${diagnosticFile().absolutePath}")
+		report.appendLine("\n===== LAUNCHER / ENGINE EVENTS =====")
+		report.appendLine(runCatching { diagnosticFile().readText() }.getOrDefault("(No previous launcher events)"))
+		report.appendLine("\n===== ANDROID LOGCAT (entries visible to this app) =====")
+		val logcat = runCatching {
+			val process = ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "1200").redirectErrorStream(true).start()
+			val output = process.inputStream.bufferedReader().use { it.readText() }
+			process.waitFor()
+			output
+		}.getOrElse { "Unable to read logcat: \${it.javaClass.name}: \${it.message}" }
+		report.appendLine(logcat)
+		return report.toString()
+	}
+
+	private fun shareDiagnostics() {
+		val content = buildDiagnosticReport()
+		val saved = runCatching {
+			diagnosticDirectory().mkdirs()
+			diagnosticFile().writeText(content)
+			diagnosticFile().absolutePath
+		}.getOrElse { "Could not save file: \${it.message}" }
+		appendStartupLog("Diagnostic report generated; path=$saved")
+		val share = Intent(Intent.ACTION_SEND).apply {
+			type = "text/plain"
+			putExtra(Intent.EXTRA_SUBJECT, "FNF PLUS OPTGINE full diagnostic")
+			putExtra(Intent.EXTRA_TEXT, content)
+		}
+		startActivity(Intent.createChooser(share, "Compartir diagnóstico completo"))
+	}
+
 	private fun showLaunchFailureNotice() {
-		val logFile = File(filesDir, "plus_engine_startup.log")
-		Log.e(TAG, "Game returned to launcher during startup. Diagnostic log: ${logFile.absolutePath}")
+		appendStartupLog("STAGE: launcher_resumed_after_game_exit; possible early engine crash")
 		if (isFinishing || isDestroyed) return
 		AlertDialog.Builder(this)
 			.setTitle("FNF PLUS OPTGINE no pudo iniciar")
-			.setMessage("El engine se cerró durante el arranque. Se guardó un registro de inicio en:\\n${logFile.absolutePath}\\n\\nEste registro contiene eventos del launcher; no puede leer el logcat completo del sistema sin permisos especiales.")
+			.setMessage("El proceso del juego se cerró durante el arranque. El diagnóstico detallado se guarda en Android/media/$packageName/logs.")
 			.setPositiveButton("Entendido", null)
-			.setNeutralButton("Compartir registro") { _, _ ->
-				val share = Intent(Intent.ACTION_SEND).apply {
-					type = "text/plain"
-					putExtra(Intent.EXTRA_SUBJECT, "FNF PLUS OPTGINE startup log")
-					putExtra(Intent.EXTRA_TEXT, runCatching { logFile.readText() }.getOrDefault("No startup log available."))
-				}
-				startActivity(Intent.createChooser(share, "Compartir registro"))
-			}
+			.setNeutralButton("Compartir diagnóstico") { _, _ -> shareDiagnostics() }
 			.show()
 	}
-
 	private fun getGameDataDirectory(): File {
 		val scoped = getExternalFilesDir(null)
 		return scoped ?: File(getSharedStorageRoot(), "Android/data/$packageName/files")
@@ -297,8 +347,7 @@ class EngineLauncherActivity : ComponentActivity() {
 	private fun openFolderInFiles(folder: File) {
 		folder.mkdirs()
 
-		val target = getDocumentsUiFolderTarget(folder)
-		if (target == null) {
+		val target = getDocumentsUiFolderTarget(folder)		if (target == null) {
 			Toast.makeText(this, folder.absolutePath, Toast.LENGTH_LONG).show()
 			return
 		}
@@ -597,8 +646,7 @@ class EngineLauncherActivity : ComponentActivity() {
 		val intent = findModInstallerIntent()
 		if (intent == null) {
 			Toast.makeText(this, R.string.plus_launcher_not_installed, Toast.LENGTH_LONG).show()
-			return
-		}
+			return		}
 		startActivity(intent)
 	}
 
@@ -740,6 +788,7 @@ private fun LauncherScreen(
 	showLauncher: Boolean,
 	autoStart: Boolean,
 	onStartGame: () -> Unit,
+	onShareDiagnostics: () -> Unit,
 	onShowLauncherChange: (Boolean) -> Unit,
 	onAutoStartChange: (Boolean) -> Unit,
 	onOpenData: () -> Unit,
@@ -798,6 +847,9 @@ private fun LauncherScreen(
 								checked = autoStart,
 								onCheckedChange = onAutoStartChange
 							)
+							OutlinedButton(onClick = onShareDiagnostics, modifier = Modifier.fillMaxWidth()) {
+								Text("Compartir diagnóstico completo")
+							}
 						}
 					}
 
@@ -897,7 +949,6 @@ private fun LauncherScreen(
 							}
 						)
 					}
-
 					item {
 						AdaptiveCardPair(
 							compact = compact,
