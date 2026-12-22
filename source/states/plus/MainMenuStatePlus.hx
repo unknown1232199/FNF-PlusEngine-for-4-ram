@@ -50,7 +50,7 @@ class MainMenuStatePlus extends MusicBeatState
 	var beatPulse:Float = 0;
 	#if funkin.vis
 	var analyzer:SpectralAnalyzer;
-	var analyzerLevels:Array<funkin.vis.dsp.SpectralAnalyzer.Bar>;
+	var analyzerLevels:Array<Dynamic>;
 	var analyzerSource:lime.media.AudioSource;
 	var analyzerMusic:FlxSound;
 	var analyzerPending:Bool = true;
