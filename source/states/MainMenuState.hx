@@ -465,11 +465,13 @@ class MainMenuState extends MusicBeatState
 						var memb:FlxSprite = menuItems.members[i];
 						if (FlxG.mouse.overlaps(memb))
 						{
-							var distance:Float = Math.sqrt(Math.pow(memb.getGraphicMidpoint().x - FlxG.mouse.viewX, 2)
-								+ Math.pow(memb.getGraphicMidpoint().y - FlxG.mouse.viewY, 2));
-							if (dist < 0 || distance < dist)
+							var midpoint = memb.getGraphicMidpoint();
+							var deltaX:Float = midpoint.x - FlxG.mouse.viewX;
+							var deltaY:Float = midpoint.y - FlxG.mouse.viewY;
+							var distanceSquared:Float = deltaX * deltaX + deltaY * deltaY;
+							if (dist < 0 || distanceSquared < dist)
 							{
-								dist = distance;
+								dist = distanceSquared;
 								distItem = i;
 								allowMouse = true;
 							}

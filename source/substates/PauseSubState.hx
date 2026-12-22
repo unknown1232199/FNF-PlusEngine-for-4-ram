@@ -59,6 +59,7 @@ class PauseSubState extends MusicBeatSubstate
 	var touchHandler:TouchScrollHandler = new TouchScrollHandler();
 
 	private var lastDateTimeMinute:Int = -1;
+	private var dateTimeRefreshElapsed:Float = 0;
 
 	public static var songName:String = null;
 
@@ -300,7 +301,14 @@ class PauseSubState extends MusicBeatSubstate
 			pauseMusic.volume += 0.01 * elapsed;
 
 		if (dateTimeText != null)
-			updateDateTimeText();
+		{
+			dateTimeRefreshElapsed += elapsed;
+			if (dateTimeRefreshElapsed >= 1)
+			{
+				dateTimeRefreshElapsed = 0;
+				updateDateTimeText();
+			}
+		}
 
 		super.update(elapsed);
 
