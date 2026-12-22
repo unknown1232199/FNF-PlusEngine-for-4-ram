@@ -391,6 +391,32 @@ jobs:
             echo "$SDK_ROOT/platform-tools"
           } >> "$GITHUB_PATH"
 
+      - name: Install and configure ccache
+        run: |
+          if ! command -v ccache >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ccache
+          fi
+          mkdir -p "$HOME/.cache/ccache"
+          ccache --set-config=compiler_check=content
+          ccache --set-config=max_size=2G
+          {
+            echo "CCACHE_DIR=$HOME/.cache/ccache"
+            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+            echo "CCACHE_COMPILERCHECK=content"
+            echo "CCACHE_MAXSIZE=2G"
+            echo "NDK_CCACHE=$(command -v ccache)"
+          } >> "$GITHUB_ENV"
+
+      - name: Restore Android native compiler cache
+        id: ndk_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-plus-ndk-ccache-v1-27.3.13750724-${{ hashFiles('Project.xml', 'source/**/*.cpp', 'source/**/*.h') }}
+          restore-keys: |
+            ${{ runner.os }}-plus-ndk-ccache-v1-27.3.13750724-
+
       - name: Prepare Haxelib repository
         run: |
           mkdir -p "$HOME/haxelib"
@@ -484,6 +510,8 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/build-cache-1
             ~/.gradle/caches/jars-9
+            ~/.gradle/caches/transforms-4
+            ~/.gradle/caches/transforms-3
             ~/.gradle/wrapper/dists
           key: ${{ runner.os }}-plus-gradle-v3-${{ steps.gradle_templates.outputs.revision }}-${{ hashFiles('Project.xml', 'setup/unish-lib.sh', 'setup/unish-openal.sh', 'source/mobile/android/**/build.gradle*', 'source/mobile/android/**/settings.gradle*') }}
           restore-keys: |
@@ -540,6 +568,11 @@ jobs:
               echo "::error::Generated Gradle settings are missing the CI plugin repositories"
               return 1
             }
+            gradle_properties="$gradle_root/gradle.properties"
+            touch "$gradle_properties"
+            grep -qxF 'org.gradle.caching=true' "$gradle_properties" || echo 'org.gradle.caching=true' >> "$gradle_properties"
+            grep -qxF 'org.gradle.parallel=true' "$gradle_properties" || echo 'org.gradle.parallel=true' >> "$gradle_properties"
+            # Resolve plugin dependencies before native compilation to fail early on repository outages.
             (cd "$gradle_root" && bash ./gradlew :app:help --no-configure-on-demand) || return $?
             haxelib run lime build Project.xml android --app-version="${APP_VERSION}" \
               -D officialBuild -release -DHXCPP_IGNORE_WARNINGS
@@ -587,6 +620,18 @@ jobs:
             fi
           done
 
+      - name: Show native compiler cache statistics
+        if: always()
+        run: ccache --show-stats || true
+
+      - name: Save Android native compiler cache
+        if: ${{ !cancelled() && steps.android_build.outcome == 'success' && steps.ndk_cache.outputs.cache-hit != 'true' && steps.ndk_cache.outputs.cache-primary-key != '' }}
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.ndk_cache.outputs.cache-primary-key }}
+
       - name: Check Gradle cache contents
         id: gradle_cache_ready
         if: ${{ !cancelled() && (steps.android_build.outcome == 'success' || steps.android_build.outputs.transient == 'true') }}
@@ -605,6 +650,8 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/build-cache-1
             ~/.gradle/caches/jars-9
+            ~/.gradle/caches/transforms-4
+            ~/.gradle/caches/transforms-3
             ~/.gradle/wrapper/dists
           key: ${{ steps.gradle_cache.outputs.cache-primary-key }}
 

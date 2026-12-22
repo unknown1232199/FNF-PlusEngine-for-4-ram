@@ -481,7 +481,13 @@ class MemoryManager
 		var limit:Float = thresholdMB > 0 ? thresholdMB : MemoryProfile.getCleanupThresholdMB();
 
 		if (currentMemory > 0 && currentMemory > limit)
+		{
+			trace('[MemoryManager] Android memory pressure: RSS ${Math.round(currentMemory)} MB / ${Math.round(limit)} MB (RAM tier ${MemoryProfile.getTier()}); releasing unused assets.');
 			aggressiveCleanup();
+			var afterCleanup:Float = MemoryUtil.getTaskMemory() / 1024 / 1024;
+			if (afterCleanup > 0)
+				trace('[MemoryManager] RSS after cleanup: ${Math.round(afterCleanup)} MB (delta ${Math.round(afterCleanup - currentMemory)} MB).');
+		}
 		#end
 	}
 }

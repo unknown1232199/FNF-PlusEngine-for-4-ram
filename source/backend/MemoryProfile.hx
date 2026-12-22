@@ -8,9 +8,12 @@ class MemoryProfile
 	{
 		if (cachedSystemRAMMB >= 0)
 			return cachedSystemRAMMB;
-
 		var detected:Float = MemoryUtil.getSystemRAM();
+		#if android
+		cachedSystemRAMMB = detected > 0 && detected < 1000000 ? detected : 3072;
+		#else
 		cachedSystemRAMMB = detected > 0 && detected < 1000000 ? detected : 4096;
+		#end
 		return cachedSystemRAMMB;
 	}
 
@@ -24,12 +27,12 @@ class MemoryProfile
 		return 3;
 	}
 
+	/** Avoid simultaneous bitmap-decoding peaks on low-memory Android devices. */
 	public static function getLoadingThreadLimit():Int
 	{
 		return switch (getTier())
 		{
-			case 0: 1;
-			case 1, 2: 2;
+			case 0, 1, 2: 1;
 			default: 3;
 		};
 	}
@@ -38,10 +41,10 @@ class MemoryProfile
 	{
 		return switch (getTier())
 		{
-			case 0: 24 * 1024 * 1024;
-			case 1: 40 * 1024 * 1024;
-			case 2: 64 * 1024 * 1024;
-			default: 96 * 1024 * 1024;
+			case 0: 16 * 1024 * 1024;
+			case 1: 24 * 1024 * 1024;
+			case 2: 32 * 1024 * 1024;
+			default: 64 * 1024 * 1024;
 		};
 	}
 
@@ -49,10 +52,10 @@ class MemoryProfile
 	{
 		return switch (getTier())
 		{
-			case 0: 4 * 1024 * 1024;
-			case 1: 6 * 1024 * 1024;
-			case 2: 8 * 1024 * 1024;
-			default: 16 * 1024 * 1024;
+			case 0: 3 * 1024 * 1024;
+			case 1: 4 * 1024 * 1024;
+			case 2: 6 * 1024 * 1024;
+			default: 12 * 1024 * 1024;
 		};
 	}
 
@@ -60,10 +63,9 @@ class MemoryProfile
 	{
 		return switch (getTier())
 		{
-			case 0: 2;
-			case 1: 3;
-			case 2: 4;
-			default: 8;
+			case 0, 1: 2;
+			case 2: 3;
+			default: 6;
 		};
 	}
 
@@ -71,24 +73,34 @@ class MemoryProfile
 	{
 		return switch (getTier())
 		{
-			case 0: 1024 * 1024;
-			case 1: 1536 * 1024;
-			case 2: 2 * 1024 * 1024;
-			default: 4 * 1024 * 1024;
+			case 0, 1: 1024 * 1024;
+			case 2: 1536 * 1024;
+			default: 3 * 1024 * 1024;
 		};
 	}
 
 	public static function getCollectionCooldown():Float
-		return getTier() <= 1 ? 5.0 : 3.0;
+		return getTier() <= 2 ? 4.0 : 3.0;
 
 	public static function getCleanupThresholdMB():Float
 	{
 		return switch (getTier())
 		{
-			case 0: 300;
-			case 1: 400;
-			case 2: 520;
+			case 0: 280;
+			case 1: 360;
+			case 2: 480;
 			default: 720;
+		};
+	}
+
+	public static function getChartProcessLimitMB():Float
+	{
+		return switch (getTier())
+		{
+			case 0: 360;
+			case 1: 480;
+			case 2: 640;
+			default: 900;
 		};
 	}
 }

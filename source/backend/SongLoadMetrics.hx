@@ -17,6 +17,8 @@ class SongLoadMetrics
 	public static var chartCacheHit(default, null):Bool = false;
 	public static var planCacheHit(default, null):Bool = false;
 	public static var assetCount(default, null):Int = 0;
+	public static var processMemoryBeforeMB(default, null):Float = -1;
+	public static var processMemoryAfterMB(default, null):Float = -1;
 
 	static var started:Float = 0;
 	static var assetsStarted:Float = 0;
@@ -31,6 +33,11 @@ class SongLoadMetrics
 		generatedNotes = 0;
 		chartCacheHit = planCacheHit = false;
 		assetCount = 0;
+		processMemoryBeforeMB = processMemoryAfterMB = -1;
+		#if android
+		var processBytes:Float = MemoryUtil.getTaskMemory();
+		if (processBytes > 0) processMemoryBeforeMB = processBytes / 1024 / 1024;
+		#end
 		activeLoading = false;
 	}
 
@@ -70,6 +77,10 @@ class SongLoadMetrics
 		var now:Float = Timer.stamp();
 		assetsMs = assetsStarted > 0 ? (now - assetsStarted) * 1000 : 0;
 		totalMs = started > 0 ? (now - started) * 1000 : 0;
+		#if android
+		var processBytes:Float = MemoryUtil.getTaskMemory();
+		if (processBytes > 0) processMemoryAfterMB = processBytes / 1024 / 1024;
+		#end
 		trace('[Song Load] ${summary()}');
 		activeLoading = false;
 	}
@@ -87,7 +98,10 @@ class SongLoadMetrics
 	{
 		var chartSource:String = chartCacheHit ? 'cache' : 'json';
 		var planSource:String = planCacheHit ? 'cache' : 'new';
-		return 'total ${ms(totalMs)} | chart ${ms(chartMs)} ($chartSource) | checker ${ms(checkerMs)} | plan ${ms(planMs)} ($planSource) | assets ${ms(assetsMs)} ($assetCount) | generate ${ms(generateMs)} [audio ${ms(audioMs)}, notes ${ms(noteBuildMs)} ($generatedNotes)]';
+		var memory:String = processMemoryBeforeMB > 0 && processMemoryAfterMB > 0
+			? ' | RSS ${Math.round(processMemoryBeforeMB)}→${Math.round(processMemoryAfterMB)} MB (${Math.round(processMemoryAfterMB - processMemoryBeforeMB)} MB)'
+			: '';
+		return 'total ${ms(totalMs)} | chart ${ms(chartMs)} ($chartSource) | checker ${ms(checkerMs)} | plan ${ms(planMs)} ($planSource) | assets ${ms(assetsMs)} ($assetCount) | generate ${ms(generateMs)} [audio ${ms(audioMs)}, notes ${ms(noteBuildMs)} ($generatedNotes)]' + memory;
 	}
 
 	static inline function ms(value:Float):String

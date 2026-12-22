@@ -190,6 +190,8 @@
 	<section if="cpp">
 		<haxedef name="HXCPP_GC_BIG_BLOCKS" />
 		<haxedef name="HXCPP_GC_DYNAMIC_SIZE" unless="debug" />
+		<!-- Enable hxcpp collection counters used by Android memory diagnostics. -->
+		<haxedef name="HXCPP_GC_RUNTIME_STATS" if="android" />
 		<haxedef name="HXCPP_CHECK_POINTER" />
 		<haxedef name="HXCPP_STACK_LINE" />
 		<haxedef name="HXCPP_STACK_TRACE" />

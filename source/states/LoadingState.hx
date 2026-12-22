@@ -746,6 +746,7 @@ class LoadingState extends MusicBeatState
 		// External flash storage gets slower when too many workers compete for it.
 		#if android
 		threadCount = Std.int(Math.min(threadCount, backend.MemoryProfile.getLoadingThreadLimit()));
+		trace('[LoadingState] Android workers: $threadCount | system RAM: ${Math.round(backend.MemoryProfile.getSystemRAMMB())} MB | tier: ${backend.MemoryProfile.getTier()}');
 		#end
 		#else
 		var threadCount:Int = 1;
