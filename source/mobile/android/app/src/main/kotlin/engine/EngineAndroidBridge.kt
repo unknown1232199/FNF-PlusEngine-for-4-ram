@@ -136,6 +136,14 @@ object EngineAndroidBridge {
 			appendLine(report ?: "No Haxe crash report was provided.")
 		}
 
+		// Emit the complete Haxe/native crash explanation to Android Logcat before
+		// the game process is terminated. Keep each line below Logcat's size limit.
+		Log.e("PlusEngineCrash", "===== FNF PLUS OPTGINE CRASH REPORT =====")
+		formattedReport.chunked(3000).forEachIndexed { index, chunk ->
+			Log.e("PlusEngineCrash", "REPORT_PART_${index + 1}:\\n$chunk")
+		}
+		Log.e("PlusEngineCrash", "===== END CRASH REPORT =====")
+
 		return runCatching {
 			launchCrashActivity(context, formattedReport)
 			scheduleGameProcessExit()
