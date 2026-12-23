@@ -80,6 +80,12 @@ object EngineAndroidBridge {
 	private val crashActivityStarted = AtomicBoolean(false)
 
 	@JvmStatic
+	fun getModCacheDirectoryPath(): String? {
+		val context = Extension.mainContext ?: return null
+		return File(context.cacheDir, "plus_engine/mods").absolutePath
+	}
+
+	@JvmStatic
 	fun setLauncherPrefs(showLauncher: Boolean, autoStart: Boolean) {
 		val context = Extension.mainContext ?: return
 		context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
